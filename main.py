@@ -7,6 +7,7 @@ from pathlib import Path
 import sys
 import cv2 as cv
 from src.detector_maos import DetectorMaos, desenhar_maos
+from src.preprocessamento import extrair_caracteristicas
 
 
 ## Definindo as bases dos arquivos ##
