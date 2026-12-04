@@ -1,123 +1,142 @@
-"""LibrasVision — Etapa 1: detecção de mãos em tempo real."""
+"""
+@author: Vitor Augusto Tibério - vitortiberio@usp.br - SEL/EESC/USP
+"""
 
-import argparse
+## Importando as bibliotecas ##
 from pathlib import Path
 import sys
-import time
-
 import cv2 as cv
 from src.detector_maos import DetectorMaos, desenhar_maos
 
-BASE_DIR = Path(__file__).resolve().parent
-MODELO = BASE_DIR / 'models' / 'hand_landmarker.task'
-JANELA = 'LibrasVision - Detector de maos'
+
+## Definindo as bases dos arquivos ##
+base_dir = Path(__file__).resolve().parent
+modelo = base_dir / 'models' / 'hand_landmarker.task'
+janela = 'LiTibraSin Vision - Detector de maos'
 
 
+## Definindo os parâmetros da webcam ##
+indice_camera = 0
+largura_camera = 640
+altura_camera = 480
+num_maos = 2
+
+
+## Definindo as dimensões da janela de visualização ##
+largura_janela = 960
+altura_janela = 720
+
+
+## Inicializando a webcam ##
 def abrir_webcam(indice, largura, altura):
-    """Tenta DirectShow no Windows e depois o backend padrão."""
-    backends = [cv.CAP_DSHOW, cv.CAP_ANY] if sys.platform.startswith('win') else [cv.CAP_ANY]
+    """
+    Inicializa a webcam
+    """
+
+    ## Seleciona o backend de acordo com o sistema operacional
+    backends = ([cv.CAP_DSHOW, cv.CAP_ANY] if sys.platform.startswith('win') else [cv.CAP_ANY]) ## meu pc no lab é linux e o meu lá em casa é windows =(, ai tava dando ruim ficar testando em dois pcs diferentes
+
+    ## Percorre os backends disponíveis
     for backend in backends:
-        camera = cv.VideoCapture(indice, backend)
+        camera = cv.VideoCapture(indice,backend)
+
         if camera.isOpened():
-            # A câmera pode negociar valores diferentes dos solicitados.
-            camera.set(cv.CAP_PROP_FRAME_WIDTH, largura)
-            camera.set(cv.CAP_PROP_FRAME_HEIGHT, altura)
-            ret, frame = camera.read()
+            camera.set(cv.CAP_PROP_FRAME_WIDTH,largura) ## Define a resolução de captura da webcam
+            camera.set(cv.CAP_PROP_FRAME_HEIGHT,altura)
+
+            ret, frame = camera.read() ## Testa a aquisição de um frame
+
             if ret and frame is not None:
                 return camera
-        camera.release()
-    raise RuntimeError('Webcam indisponivel. Feche outros aplicativos ou teste --camera 1.')
 
+        camera.release() # Libera a câmera caso a inicialização falhe
+
+    raise RuntimeError('Deu ruim na webcam, verificar se n tá com o índice errado! =)')
+
+
+## Função principal ##
 
 def main():
-    # Argumentos permitem testar configurações sem editar o código.
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--camera', type=int, default=0, help='Indice da webcam')
-    parser.add_argument('--maos', type=int, choices=(1, 2), default=1)
-    parser.add_argument('--largura', type=int, default=640)
-    parser.add_argument('--altura', type=int, default=480)
-    args = parser.parse_args()
-    if args.largura <= 0 or args.altura <= 0:
-        parser.error('A resolucao deve ser positiva.')
 
-    # Limita apenas as threads internas do OpenCV, não as do MediaPipe.
-    cv.setNumThreads(2)
+    ## Inicializando as variáveis ##
+    cv.setNumThreads(2) ## Limita a quantidade de threads internas do OpenCV
     detector = None
     camera = None
-    numerar = False
-    espelhar = True
-    detectar = True
-    fps = 0.0
-    falhas = 0
-    anterior = time.perf_counter()
 
     try:
-        detector = DetectorMaos(MODELO, args.maos)
-        camera = abrir_webcam(args.camera, args.largura, args.altura)
-        cv.namedWindow(JANELA, cv.WINDOW_NORMAL)
-        print('Q/ESC: sair | N: numerar | M: espelhar | D: ligar/desligar deteccao')
+        ## Inicializando o modelo e a webcam ##
 
+        detector = DetectorMaos(modelo,num_maos) ## Carrega o modelo pré-treinado do MediaPipe
+        camera = abrir_webcam(indice_camera,largura_camera,altura_camera)
+
+        ## Criando a janela de visualização ##
+        cv.namedWindow(janela,cv.WINDOW_NORMAL)
+        cv.resizeWindow(janela,largura_janela,altura_janela)
+
+        print('LiTibraSin Vision iniciado! =)')
+
+        ## Loop principal de processamento ##
         while True:
-            ret, frame = camera.read()
+
+            ret, frame = camera.read() ## Captura os frames da webcam
             if not ret or frame is None:
-                falhas += 1
-                if falhas >= 20:
-                    raise RuntimeError('Falha repetida na captura da webcam.')
-                if cv.waitKey(1) & 0xFF in (27, ord('q')):
-                    break
-                time.sleep(0.02)
-                continue
-            falhas = 0
+                print('Deu ruim na aquisição do frame! =(')
+                break
 
-            # Espelha antes de detectar, mantendo imagem e pontos alinhados.
-            if espelhar:
-                frame = cv.flip(frame, 1)
+            ## Realizando a detecção das mãos ##
+            resultado = detector.detectar(frame)
+            quantidade_maos = len(resultado.hand_landmarks)
+            quantidade_pontos = sum(len(mao) for mao in resultado.hand_landmarks)
 
-            quantidade = 0
-            latencia = 0.0
-            if detectar:
-                inicio = time.perf_counter()
-                resultado = detector.detectar(frame)
-                latencia = (time.perf_counter() - inicio) * 1000
-                quantidade = len(resultado.hand_landmarks)
-                desenhar_maos(frame, resultado, numerar)
+            '''
+            Cada mão possui 21 pontos de interesse, numerados de 0 a 20.
+            Caso sejam detectadas duas mãos, teremos 42 pontos.
+            '''
 
-            # FPS suavizados do pipeline completo (captura + inferência + interface).
-            agora = time.perf_counter()
-            instantaneo = 1 / max(agora - anterior, 1e-6)
-            fps = instantaneo if fps == 0 else 0.9 * fps + 0.1 * instantaneo
-            anterior = agora
+            ## Espelhando a imagem da webcam ##
+            '''
+            O espelhamento é feito depois da inferência, pq antes tava dando ruim na identificação da mão direita e esquerda.
+            '''
+            visualizacao = cv.flip(frame,1)
+            ## Desenhando os pontos de interesse das mãos ##
+            desenhar_maos(visualizacao,resultado,numerar=False,espelhar=True)
 
-            # Painel de diagnóstico: não representa probabilidade de uma letra.
-            info = [f'FPS: {fps:.1f}',
-                    f'Inferencia: {latencia:.1f} ms' if detectar else 'Deteccao desligada',
-                    f'Maos: {quantidade} | Pontos: {quantidade * 21}' if detectar else 'Modo teste da webcam']
+            ## Definindo as informações que serão exibidas na tela ##
+            info = [
+                f'Maos: {quantidade_maos}',
+                f'Pontos: {quantidade_pontos}'
+            ]
+
             for i, texto in enumerate(info):
-                pos = (10, 25 + 23 * i)
-                cv.putText(frame, texto, pos, cv.FONT_HERSHEY_SIMPLEX, 0.55, (0, 0, 0), 3, cv.LINE_AA)
-                cv.putText(frame, texto, pos, cv.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 1, cv.LINE_AA)
-            cv.imshow(JANELA, frame)
-            tecla = cv.waitKey(1) & 0xFF
-            if tecla in (27, ord('q'), ord('Q')):
+                pos = (10,25 + 25 * i) ## Posição dos textos na imagem
+
+                # Contorno preto para facilitar a leitura em fundos claros
+                cv.putText(visualizacao,texto,pos,cv.FONT_HERSHEY_SIMPLEX,0.6,(0,0,0),3,cv.LINE_AA)
+                cv.putText(visualizacao,texto,pos,cv.FONT_HERSHEY_SIMPLEX,0.6,(255,255,255),1,cv.LINE_AA)
+
+            ## Exibindo a imagem da webcam ##
+            cv.imshow(janela,visualizacao)
+
+            ## Encerrando a execução do código ##
+            if cv.waitKey(1) & 0xFF == 27: ## Pressionando ESC
                 break
-            if tecla in (ord('n'), ord('N')):
-                numerar = not numerar
-            if tecla in (ord('m'), ord('M')):
-                espelhar = not espelhar
-            if tecla in (ord('d'), ord('D')):
-                detectar = not detectar
-                fps = 0.0
-            if cv.getWindowProperty(JANELA, cv.WND_PROP_VISIBLE) < 1:
+
+            if cv.getWindowProperty(janela,cv.WND_PROP_VISIBLE) < 1: ## Fechando a janela
                 break
+
+
     except KeyboardInterrupt:
-        print('Execucao interrompida.')
+        print('Execucao interrompida pelo usuario!')
+
+    ## Liberando os recursos utilizados ##
     finally:
         if camera is not None:
-            camera.release()
+            camera.release() ## Libera a webcam
         if detector is not None:
-            detector.fechar()
+            detector.fechar() ## Libera os recursos utilizados pelo MediaPipe
         cv.destroyAllWindows()
+        print('LiTibraSin Vision encerrado! =)')
 
-
+## Executando o programa ##
 if __name__ == '__main__':
     main()
