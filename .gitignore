@@ -1,0 +1,20 @@
+# Ambiente virtual
+.venv/
+venv/
+
+# Arquivos temporários do Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Modelos pré-treinados
+models/*.task
+models/*.pth
+models/*.onnx
+
+# Datasets gerados localmente
+datasets/
+
+# Arquivos temporários do sistema
+.DS_Store
+Thumbs.db
