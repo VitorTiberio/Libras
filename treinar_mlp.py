@@ -17,12 +17,12 @@ from src.classificador import ClassificadorLibras
 ## Definindo as bases dos arquivos ##
 base_dir = Path(__file__).resolve().parent
 arquivo_dataset = base_dir / 'datasets' / 'landmarks.csv'
-arquivo_modelo = base_dir / 'models' / 'classificador_mlp.pth'
+arquivo_modelo = base_dir / 'models' / 'classificador_mlp_v2.pth'
 
 
 ## Definindo as características do dataset ##
 colunas = [f'{eixo}{i}' for i in range(21) for eixo in ('x','y','z')]
-letras = ['A','B','C','D','E']
+letras = ['A','B','C','D','E', 'DESCONHECIDO']
 
 
 ## Definindo os hiperparâmetros da rede neural ##
@@ -291,17 +291,18 @@ def main():
     plt.tight_layout()
 
 
-    ## Exibindo a matriz de confusão ##
+ ## Exibindo a matriz de confusão ##
     ConfusionMatrixDisplay.from_predictions(
-        reais,
-        preditas,
-        labels=list(range(len(letras))),
-        display_labels=letras,
-        cmap='Blues',
-        values_format='d'
-    )
+    reais,
+    preditas,
+    labels=list(range(len(letras))),
+    display_labels=letras,
+    cmap='Blues',
+    values_format='d',
+    xticks_rotation=45
+)
 
-    plt.title('Matriz de confusao - S04')
+    plt.title('Matriz de confusao - S04 - Experimento 02')
     plt.tight_layout()
 
     plt.show()

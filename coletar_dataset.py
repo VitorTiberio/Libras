@@ -33,8 +33,8 @@ altura_janela = 720
 
 
 ## Definindo os parâmetros de aquisição ##
-letras = ['A','B','C','D','E']
-num_amostras = 100
+letras = ['A','B','C','D','E', 'DESCONHECIDO']
+num_amostras = 200
 intervalo = 0.2 ## Intervalo entre duas aquisições consecutivas (em segundos)
 
 

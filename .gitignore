@@ -14,6 +14,7 @@ models/*.onnx
 
 # Permitindo o envio da nossa rede neural treinada
 !models/classificador_mlp.pth
+!models/classificador_mlp_v2.pth
 
 # Datasets gerados localmente
 datasets/

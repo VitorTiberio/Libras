@@ -155,10 +155,10 @@ class DetectorMaos:
             num_hands=num_maos,
 
             # Confiança mínima para detectar uma mão
-            min_hand_detection_confidence=0.5,
+            min_hand_detection_confidence=0.7,
 
             # Confiança mínima da presença da mão
-            min_hand_presence_confidence=0.5,
+            min_hand_presence_confidence=0.7,
 
             # Confiança mínima do rastreamento
             min_tracking_confidence=0.5
