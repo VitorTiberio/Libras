@@ -34,10 +34,10 @@ def abrir_webcam(indice, largura, altura):
     Inicializa a webcam
     """
 
-    ## Seleciona o backend de acordo com o sistema operacional
+    # Seleciona o backend de acordo com o sistema operacional
     backends = ([cv.CAP_DSHOW, cv.CAP_ANY] if sys.platform.startswith('win') else [cv.CAP_ANY]) ## meu pc no lab é linux e o meu lá em casa é windows =(, ai tava dando ruim ficar testando em dois pcs diferentes
 
-    ## Percorre os backends disponíveis
+    # Percorre os backends disponíveis
     for backend in backends:
         camera = cv.VideoCapture(indice,backend)
 
@@ -56,19 +56,20 @@ def abrir_webcam(indice, largura, altura):
 
 
 ## Função principal ##
-
 def main():
 
     ## Inicializando as variáveis ##
     cv.setNumThreads(2) ## Limita a quantidade de threads internas do OpenCV
+
     detector = None
     camera = None
 
     try:
-        ## Inicializando o modelo e a webcam ##
 
+        ## Inicializando o modelo e a webcam ##
         detector = DetectorMaos(modelo,num_maos) ## Carrega o modelo pré-treinado do MediaPipe
         camera = abrir_webcam(indice_camera,largura_camera,altura_camera)
+
 
         ## Criando a janela de visualização ##
         cv.namedWindow(janela,cv.WINDOW_NORMAL)
@@ -76,16 +77,20 @@ def main():
 
         print('LiTibraSin Vision iniciado! =)')
 
+
         ## Loop principal de processamento ##
         while True:
 
             ret, frame = camera.read() ## Captura os frames da webcam
+
             if not ret or frame is None:
                 print('Deu ruim na aquisição do frame! =(')
                 break
 
+
             ## Realizando a detecção das mãos ##
             resultado = detector.detectar(frame)
+
             quantidade_maos = len(resultado.hand_landmarks)
             quantidade_pontos = sum(len(mao) for mao in resultado.hand_landmarks)
 
@@ -94,13 +99,30 @@ def main():
             Caso sejam detectadas duas mãos, teremos 42 pontos.
             '''
 
+
+            ## Extraindo as características das mãos ##
+            caracteristicas_maos = extrair_caracteristicas(resultado)
+
+            '''
+            Antes de utilizar os pontos de interesse na entrada da rede neural, precisamos diminuir a influência da posição e do tamanho da mão nas coordenadas obtidas pelo MediaPipe.
+
+            Pra isso, estamos centralizando os pontos em relação ao punho e normalizando eles pela maior distância euclidiana.
+
+            Cada mão será representada por um vetor de 63 elementos, correspondente às coordenadas x, y e z dos 21 pontos.
+            '''
+
+
             ## Espelhando a imagem da webcam ##
             '''
             O espelhamento é feito depois da inferência, pq antes tava dando ruim na identificação da mão direita e esquerda.
+            Também é importante fazer isso depois da extração da características pra manter a mesma representação dos pontos.
             '''
             visualizacao = cv.flip(frame,1)
+
+
             ## Desenhando os pontos de interesse das mãos ##
             desenhar_maos(visualizacao,resultado,numerar=False,espelhar=True)
+
 
             ## Definindo as informações que serão exibidas na tela ##
             info = [
@@ -115,8 +137,10 @@ def main():
                 cv.putText(visualizacao,texto,pos,cv.FONT_HERSHEY_SIMPLEX,0.6,(0,0,0),3,cv.LINE_AA)
                 cv.putText(visualizacao,texto,pos,cv.FONT_HERSHEY_SIMPLEX,0.6,(255,255,255),1,cv.LINE_AA)
 
+
             ## Exibindo a imagem da webcam ##
             cv.imshow(janela,visualizacao)
+
 
             ## Encerrando a execução do código ##
             if cv.waitKey(1) & 0xFF == 27: ## Pressionando ESC
@@ -129,14 +153,20 @@ def main():
     except KeyboardInterrupt:
         print('Execucao interrompida pelo usuario!')
 
+
     ## Liberando os recursos utilizados ##
     finally:
+
         if camera is not None:
             camera.release() ## Libera a webcam
+
         if detector is not None:
             detector.fechar() ## Libera os recursos utilizados pelo MediaPipe
+
         cv.destroyAllWindows()
+
         print('LiTibraSin Vision encerrado! =)')
+
 
 ## Executando o programa ##
 if __name__ == '__main__':
