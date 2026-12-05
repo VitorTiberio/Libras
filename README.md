@@ -1033,7 +1033,7 @@ reconhecimento da Libras.
 
 **Vitor Augusto Tibério**
 
-Engenharia Elétrica
+Estudante de Engenharia Elétrica
 
 Escola de Engenharia de São Carlos - EESC
 
