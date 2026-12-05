@@ -12,6 +12,9 @@ models/*.task
 models/*.pth
 models/*.onnx
 
+# Permitindo o envio da nossa rede neural treinada
+!models/classificador_mlp.pth
+
 # Datasets gerados localmente
 datasets/
 
